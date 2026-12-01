@@ -23,7 +23,7 @@ jobs:
           use-public-rspm: true
 
       - name: Install spatial dependencies
-        run: Rscript -e 'install.packages(c("sf", "units", "htmltools"), repos = "https://cloud.r-project.org")'
+        run: Rscript -e 'install.packages(c("sf", "units", "htmltools"))'
 
       - name: Run end-to-end smoke check
         run: Rscript --vanilla tests/smoke_assess_hydrography.R
