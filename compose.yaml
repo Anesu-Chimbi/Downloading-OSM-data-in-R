@@ -20,7 +20,7 @@ services:
     profiles: ["public"]
     restart: unless-stopped
     environment:
-      APP_DOMAIN: 4{APP_DOMAIN:-localhost}
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
