@@ -188,7 +188,7 @@ write_gpkg_layer <- function(geometry, path, layer) {
   if (!length(geometry)) return(invisible(FALSE))
   output <- sf::st_sf(geometry = geometry)
   sf::st_write(output, dsn = path, layer = layer, quiet = TRUE,
-    append = file.exists(path), delete_layer = FALSE)
+    append = FALSE, delete_layer = TRUE)
   invisible(TRUE)
 }
 
