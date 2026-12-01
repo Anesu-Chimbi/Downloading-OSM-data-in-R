@@ -3,19 +3,19 @@
 > A toolkit for downloading, processing, and visualizing OpenStreetMap (OSM) hydrological data in R — featuring an interactive Shiny dashboard and spatial analysis pipeline.
 
 [![R](https://img.shields.io/badge/R-%3E%3D4.1-276DC3?logo=r)](https://www.r-project.org/)
-[![Shiny](https://img.shields.io/badge/Shiny-live-0097A7)](https://anesuchimbi.shinyapps.io/OSM_shiny_app/)
+[![Self-hosted](https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker&logoColor=white)](compose.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 ---
 
-## What's New in v2.0
+## What it does
 
-- **Modern dark UI** — rebuilt with `bslib` v5, Space Grotesk typography, animated stats cards
+- **Map-led dashboard** — responsive layout, prominent summary metrics, and readable analytical charts
 - **Multi-layer support** — query natural water, waterways (auto-buffered), and reservoirs in one click
-- **Analytics tab** — 5 interactive Plotly charts: area histogram, top-10 bar, size-class breakdown, Lorenz curve, feature-type pie
-- **Spatial statistics** — Moran's I autocorrelation on log-area, nearest-neighbour distances
-- **New exports** — GeoJSON download added alongside HTML map and CSV
-- **Accurate area calculation** — reprojects to UTM 36S before computing areas
+- **Analytics tab** — six interactive Plotly charts, including nearest-feature distance
+- **Spatial context** — centroid proximity plus feature-size and cumulative-area summaries
+- **Spatial exports** — GeoJSON and GeoPackage downloads alongside HTML map and CSV
+- **Location-aware area calculation** — chooses a local UTM zone for the searched area
 - **Leaflet upgrades** — fullscreen control, layer switcher, highlighted polygons on hover
 
 ---
@@ -24,26 +24,58 @@
 
 | Feature | Description |
 |---|---|
-| 🔍 **Any location** | Enter any city or region — Harare, Nairobi, Cape Town, etc. |
+| 🔍 **Any location** | Search for a city or region, including Harare, Nairobi, or Cape Town |
 | 💧 **Multi-type queries** | Natural water, waterways, reservoirs |
-| 📊 **Analytics dashboard** | Interactive charts via Plotly |
+| 📊 **Analytics dashboard** | Area and size distributions, cumulative area share, feature types, and nearest-feature distances |
 | 📋 **Data table** | Searchable, sortable DT table with Excel/CSV export |
 | 🗺 **Interactive map** | Leaflet with dark/satellite/street basemaps + fullscreen |
-| 📦 **GeoJSON export** | Download analysis-ready spatial data |
+| 📦 **Spatial exports** | Download CSV, GeoJSON, GeoPackage, or a standalone HTML map |
+| 🎚 **Exploration filters** | Filter small features and set the display buffer used for waterways |
+| ⚡ **Query cache** | Reuse recent searches in the running app process |
 
 ---
+
+## Run it on your homelab
+
+The active v2 app is the root-level `app.R`. `OSM_shiny_app/app.R` is the older v1 app and is kept for reference. The Compose setup builds the v2 app in a Rocker Shiny container and binds it to localhost on port 3838. A Caddy profile is available for public HTTPS access after DNS and router configuration.
+
+Use a small Debian or Ubuntu VM in Proxmox with Docker Engine and the Compose plugin. A VM keeps the Docker setup simple to maintain and isolates the app from the Proxmox host.
+
+```sh
+git clone https://github.com/Anesu-Chimbi/Downloading-OSM-data-in-R.git
+cd Downloading-OSM-data-in-R
+docker compose up --build -d
+```
+
+Open <http://localhost:3838>. To stop the app, run `docker compose down`.
+
+The default binding is local to the homelab host. For a public demo, configure DNS for `water.endframelabs.co.zw`, copy `.env.example` to `.env`, and forward ports 80 and 443 to the VM. Then start the HTTPS proxy with:
+
+```sh
+docker compose --profile public up --build -d
+```
+
+Caddy obtains and renews the HTTPS certificate for `APP_DOMAIN`. Do not expose port 3838 directly to the internet. Keep Proxmox and container administration on SSH or your private VPN; the Shiny app itself has no admin panel. If your ISP uses CGNAT or inbound ports are unavailable, use a public ingress tunnel that can serve the portfolio hostname, or keep the app private.
+
+The app queries public OpenStreetMap services and loads map tiles from its selected providers, so the homelab needs outbound internet access. Recent searches are cached in memory for up to 30 minutes; restarts clear the cache. New live queries have a 10-second cooldown, and search areas wider than two degrees are rejected to avoid broad Overpass requests. Public geocoding and Overpass services have usage limits, so keep this a low-traffic portfolio demo.
 
 ## Repository Structure
 
 ```
 .
+├── app.R                              # Active Shiny dashboard (v2)
+├── Dockerfile                         # Self-hosted container image
+├── compose.yaml                       # Local-only homelab deployment
+├── Caddyfile                          # Optional HTTPS reverse proxy
+├── .env.example                       # Public demo hostname
 ├── OSM_shiny_app/
-│   └── app.R                          # Shiny dashboard (v2.0)
-├── scripts/
-│   └── osm_data_analysis_and_visualization.R  # Standalone analysis script
+│   └── app.R                          # Legacy v1 app
+├── harare_water_analysis.qmd          # Harare case-study report
 ├── data/
-│   ├── zw_water_sf_simple.shp         # Processed shapefile (Harare)
-│   └── zw_water_sf_simple.geojson     # GeoJSON equivalent
+│   ├── zw_water_sf_simple.shp         # Processed Harare shapefile
+│   ├── zw_water_sf_simple.shx
+│   ├── zw_water_sf_simple.dbf
+│   └── zw_water_sf_simple.prj
 ├── docs/
 │   ├── water_map.png                  # Static export
 │   └── water_map_interactive.html     # Interactive Leaflet export
@@ -52,39 +84,28 @@
 
 ---
 
-## Installation
+## Run locally in R
 
 ```r
 install.packages(c(
-  "shiny", "bslib", "osmdata", "sf", "rmapshaper",
-  "leaflet", "leaflet.extras", "htmlwidgets",
-  "dplyr", "ggplot2", "ggspatial", "plotly",
-  "DT", "units", "spdep"
+  "shiny", "bslib", "osmdata", "rmapshaper", "sf", "leaflet",
+  "leaflet.extras", "htmlwidgets", "dplyr", "ggplot2", "plotly", "DT", "units"
 ))
+shiny::runApp(".")
 ```
-
-## Running the Shiny App
-
-```r
-shiny::runApp("OSM_shiny_app/app.R")
-```
-
-Or visit the live deployment: **[anesuchimbi.shinyapps.io/OSM_shiny_app](https://anesuchimbi.shinyapps.io/OSM_shiny_app/)**
 
 ---
 
 ## Spatial Analysis
 
-The standalone script (`scripts/osm_data_analysis_and_visualization.R`) performs:
+The app computes the following measures for the selected features:
 
-1. **OSM data download** — natural water + reservoirs
-2. **Geometry simplification** — `rmapshaper::ms_simplify` for fast rendering
-3. **Accurate area calculation** — UTM 36S reprojection
-4. **Size classification** — Small / Medium / Large / Very Large
-5. **Moran's I** — spatial autocorrelation test on log-area
-6. **Nearest-neighbour distances** — dispersion analysis
-7. **Static map export** — `ggplot2` + `ggspatial`
-8. **Interactive map export** — `leaflet` HTML
+1. **Location-aware area** — calculate from source geometries in a local UTM CRS, or a global equal-area CRS outside UTM latitude bands, then simplify for display.
+2. **Feature size classes** — Small, Medium, Large, and Very Large.
+3. **Nearest-feature distance** — straight-line distance between projected centroids in the full query result; it is a proximity measure, not a hydrological connection.
+4. **Cumulative area share** — compare how much mapped area is represented by the largest features.
+
+Waterway lines are buffered by the selected distance before area is calculated. Buffers and centroid distances use a local azimuthal-equidistant projection; reported waterway area represents the display corridor. The app does not establish water volume, flow, water quality, or complete inventory coverage.
 
 ---
 

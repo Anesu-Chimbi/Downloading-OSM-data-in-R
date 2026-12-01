@@ -1,0 +1,16 @@
+.git
+.Rproj.user
+.RData
+.Rhistory
+.Ruserdata
+.env
+.env.*
+!.env.example
+*.Rproj
+data/
+docs/
+fig*.png
+harare_water_analysis.qmd
+harare_water_summary.csv
+osm_data_analysis_and_visualization.R
+OSM_shiny_app/

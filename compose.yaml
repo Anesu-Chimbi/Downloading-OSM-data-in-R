@@ -1,0 +1,39 @@
+services:
+  osm-water-explorer:
+    build: .
+    container_name: osm-water-explorer
+    restart: unless-stopped
+    ports:
+      # Keep the app private to the homelab host. Put a reverse proxy in front
+      # of this port when you want LAN or public access.
+      - "127.0.0.1:3838:3838"
+    expose:
+      - "3838"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3838/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  caddy:
+    image: caddy:2
+    profiles: ["public"]
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      osm-water-explorer:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
