@@ -1,6 +1,6 @@
 services:
   osm-water-explorer:
-    build: .
+    image: ghcr.io/anesu-chimbi/downloading-osm-data-in-r:main
     container_name: osm-water-explorer
     restart: unless-stopped
     ports:
@@ -15,13 +15,12 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
-
   caddy:
     image: caddy:2
     profiles: ["public"]
     restart: unless-stopped
     environment:
-      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+      APP_DOMAIN: 4{APP_DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
@@ -33,7 +32,3 @@ services:
     depends_on:
       osm-water-explorer:
         condition: service_healthy
-
-volumes:
-  caddy_data:
-  caddy_config:
