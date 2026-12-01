@@ -56,7 +56,7 @@ if (!identical(status, 0L)) stop("Assessment CLI exited with status ", status)
 
 metrics <- read.csv(file.path(output_path, "assessment_metrics.csv"))
 stopifnot(nrow(metrics) == 2L)
-stopifnot(identical(metrics$tolerance_m, c(5, 25)))
+stopifnot(isTRUE(all.equal(as.numeric(metrics$tolerance_m), c(5, 25))))
 stopifnot(metrics$length_f1_pct[[1]] == 0)
 stopifnot(metrics$length_f1_pct[[2]] > 99)
 stopifnot(abs(metrics$osm_median_offset_m[[1]] - 10) < 1)
