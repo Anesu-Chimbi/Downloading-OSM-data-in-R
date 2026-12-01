@@ -39,8 +39,7 @@ fmt_distance <- function(x_m) {
   ifelse(x >= 1000, paste0(round(x / 1000, 2), " km"), paste0(round(x, 0), " m"))
 }
 
-# Use a metric CRS near the searched area. UTM 36S is suitable for Harare,
-# but it gives incorrect distances and areas for locations in other zones.
+# Use a metric CRS near the searched area so area measurements work globally.
 metric_crs_for_bbox <- function(bbox) {
   lon <- mean(as.numeric(bbox["x", ]))
   lat <- mean(as.numeric(bbox["y", ]))
@@ -51,6 +50,101 @@ metric_crs_for_bbox <- function(bbox) {
 
   zone <- min(60L, max(1L, floor((lon + 180) / 6) + 1L))
   if (lat >= 0) 32600L + zone else 32700L + zone
+}
+
+build_query_report <- function(data, meta) {
+  has_data <- !is.null(data) && nrow(data) > 0
+  feature_count <- if (has_data) nrow(data) else 0L
+  total_area <- if (has_data) sum(data$area_m2, na.rm = TRUE) else 0
+  mean_area <- if (has_data) mean(data$area_m2, na.rm = TRUE) else NA_real_
+  median_distance <- if (has_data && any(is.finite(data$nearest_neighbor_m))) {
+    median(data$nearest_neighbor_m[is.finite(data$nearest_neighbor_m)], na.rm = TRUE)
+  } else NA_real_
+
+  type_summary <- if (has_data) {
+    counts <- sort(table(data$feature_type), decreasing = TRUE)
+    lapply(names(counts), function(type) tags$tr(tags$td(type), tags$td(as.integer(counts[[type]]))))
+  } else {
+    list(tags$tr(tags$td(colspan = 2, "No matching mapped water features were returned.")))
+  }
+
+  top_features <- if (has_data) {
+    ordered <- data[order(data$area_m2, decreasing = TRUE, na.last = TRUE), , drop = FALSE]
+    ordered <- head(ordered, 10)
+    lapply(seq_len(nrow(ordered)), function(i) {
+      row <- ordered[i, ]
+      tags$tr(
+        tags$td(as.character(row$name)),
+        tags$td(as.character(row$feature_type)),
+        tags$td(as.character(row$area_fmt)),
+        tags$td(if (is.finite(row$centroid_latitude)) sprintf("%.5f, %.5f", row$centroid_latitude, row$centroid_longitude) else "—")
+      )
+    })
+  } else {
+    list(tags$tr(tags$td(colspan = 4, "There are no features to list for this search.")))
+  }
+
+  buffer_note <- if ("waterway" %in% meta$feature_types) {
+    paste0("Mapped waterway lines were buffered by ", meta$buffer_m,
+      " m. Their area represents a display corridor, not water surface area.")
+  } else {
+    "No waterway line buffer was applied to this selection."
+  }
+  built_at <- format(Sys.time(), "%Y-%m-%d %H:%M:%S UTC", tz = "UTC")
+  retrieved_at <- format(meta$retrieved_at, "%Y-%m-%d %H:%M:%S UTC", tz = "UTC")
+  query_types <- if (length(meta$feature_types)) paste(meta$feature_types, collapse = ", ") else "None selected"
+  cache_label <- if (isTRUE(meta$cache_hit)) "Cached OSM result" else "Fresh OSM query"
+  status <- if (feature_count) "Features returned" else "No matching features"
+
+  page <- tags$html(
+    tags$head(
+      tags$meta(charset = "utf-8"),
+      tags$meta(name = "viewport", content = "width=device-width, initial-scale=1"),
+      tags$title(paste("OSM Water Explorer report —", meta$location)),
+      tags$style(HTML("body{margin:0;background:#081416;color:#e8f1ec;font:15px Arial,sans-serif;line-height:1.6}.wrap{max-width:1000px;margin:36px auto;padding:0 22px}.eyebrow{color:#71e2ca;text-transform:uppercase;letter-spacing:2px;font-size:12px}.card{background:#0e2023;border:1px solid #254143;border-radius:12px;padding:20px;margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.metric{font-size:24px;font-weight:700;color:#71e2ca}.label,small{color:#9cb0aa}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:10px;border-bottom:1px solid #254143}th{color:#9cb0aa;font-size:12px;text-transform:uppercase}a{color:#71e2ca}footer{color:#9cb0aa;font-size:12px;margin:24px 0}@media(max-width:600px){.wrap{padding:0 14px;margin:20px auto}.card{padding:14px;overflow-x:auto}h1{font-size:25px}}"))
+    ),
+    tags$body(
+      tags$main(class = "wrap",
+        tags$div(class = "eyebrow", "OpenStreetMap · Water features report"),
+        tags$h1(paste("Water features near", meta$location)),
+        tags$p("A reproducible summary of mapped water features returned for this search area."),
+        tags$section(class = "card grid",
+          tags$div(tags$div(class = "metric", feature_count), tags$div(class = "label", "Returned geometries")),
+          tags$div(tags$div(class = "metric", fmt_area(total_area)), tags$div(class = "label", "Combined mapped area / corridor")),
+          tags$div(tags$div(class = "metric", if (is.finite(mean_area)) fmt_area(mean_area) else "—"), tags$div(class = "label", "Average geometry area")),
+          tags$div(tags$div(class = "metric", if (is.finite(median_distance)) fmt_distance(median_distance) else "—"), tags$div(class = "label", "Median nearest centroid"))
+        ),
+        tags$section(class = "card",
+          tags$h2("Search details"),
+          tags$p(tags$strong("Search place: "), meta$location),
+          tags$p(tags$strong("Result: "), status, " · ", cache_label),
+          tags$p(tags$strong("Retrieved: "), retrieved_at),
+          tags$p(tags$strong("Report generated: "), built_at),
+          tags$p(tags$strong("Selected layers: "), query_types),
+          tags$p(tags$strong("Area projection: "), meta$crs_label),
+          tags$p(tags$strong("Search bounds (W, S, E, N): "), paste(sprintf("%.5f", meta$bbox), collapse = ", "))
+        ),
+        tags$section(class = "card",
+          tags$h2("Returned geometry by layer"),
+          tags$table(tags$thead(tags$tr(tags$th("Layer"), tags$th("Count"))), tags$tbody(type_summary))
+        ),
+        tags$section(class = "card",
+          tags$h2("Largest returned features"),
+          tags$table(tags$thead(tags$tr(tags$th("Name"), tags$th("Layer"), tags$th("Area / corridor"), tags$th("Centroid lat, lon"))), tags$tbody(top_features))
+        ),
+        tags$section(class = "card",
+          tags$h2("How to interpret this report"),
+          tags$p(buffer_note),
+          tags$p("OpenStreetMap is community-maintained. Missing features may not have been mapped; this result is not a complete inventory and does not establish the absence of water."),
+          tags$p("Area is calculated from mapped geometry in a location-aware metric projection. The combined area is a sum; overlapping geometries may be counted more than once."),
+          tags$p("Nearest-feature distance is straight-line distance between geometry centroids, not proof of a connected watercourse. This report does not estimate water volume, flow, quality, or availability."),
+          tags$p(tags$a(href = "https://www.openstreetmap.org/copyright", "© OpenStreetMap contributors · Open Database License"))
+        ),
+        tags$footer("Generated by OSM Water Features Explorer.")
+      )
+    )
+  )
+  htmltools::renderTags(page)$html
 }
 
 distance_crs_for_bbox <- function(bbox) {
@@ -126,6 +220,15 @@ ui <- page_sidebar(
     }
     .source-note a { color: #67e8f9; text-decoration: underline; }
     .query-summary { color: #b6c6d8; font-size: .84rem; margin: .25rem 0 .8rem; }
+    .report-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: 1rem 1.1rem; margin: .5rem 0 1rem; border-radius: 12px;
+      background: linear-gradient(120deg, #10313a, #13233a);
+      border: 1px solid #256070; color: #e2e8f0;
+    }
+    .report-card p { margin: .25rem 0 0; color: #b6c6d8; font-size: .82rem; }
+    .report-card .btn { flex: 0 0 auto; min-height: 44px; }
+    @media (max-width: 600px) { .report-card { align-items: stretch; flex-direction: column; } }
     .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin: .8rem 0 1rem; }
     @media (max-width: 720px) {
       .stats-grid { grid-template-columns: 1fr; }
@@ -256,16 +359,17 @@ ui <- page_sidebar(
   div(class = "app-header",
     div(
       h1("OSM Water Features Explorer"),
-      p("Explore mapped lakes, reservoirs and waterways. Start with Harare or search for another place.")
+      p("Explore community-mapped lakes, reservoirs and waterways in cities and regions around the world.")
     )
   ),
 
   div(class = "source-note",
     tags$strong("OpenStreetMap data"),
-    span("Coverage depends on community mapping. Waterway buffers show corridors, not measured water surfaces."),
+    span("Global place search · Coverage depends on community mapping. Waterway buffers show corridors, not measured water surfaces."),
     tags$a(href = "https://www.openstreetmap.org/copyright", target = "_blank", rel = "noopener", OSM_ATTRIBUTION)
   ),
   uiOutput("querySummary"),
+  uiOutput("reportCard"),
   uiOutput("statsCards"),
 
   # ── Sidebar ─────────────────────────────────────────────────
@@ -275,8 +379,8 @@ ui <- page_sidebar(
 
     div(class = "section-label", "Location"),
     textInput("location", label = NULL,
-              value = "Harare, Zimbabwe",
-              placeholder = "City, Country"),
+              value = "",
+              placeholder = "City, region, or country anywhere in the world"),
 
     div(class = "section-label", "Feature Types"),
     checkboxGroupInput("feature_types", label = NULL,
@@ -308,6 +412,7 @@ ui <- page_sidebar(
 
     br(),
     actionButton("loadData", "Load water features", class = "btn btn-primary"),
+    helpText("Search one city, district, or smaller region at a time. Very large areas are limited to protect shared OSM services."),
 
     br(), br(),
     div(class = "section-label", "Export"),
@@ -348,8 +453,9 @@ ui <- page_sidebar(
     nav_panel("Methodology",
       card(
         card_header("How to read these results"),
+        p("Search for a city, district, or region anywhere in the world. Each search uses a public OpenStreetMap geocoder and the Overpass API; large areas are limited to keep requests manageable for shared services."),
         p("The explorer queries current OpenStreetMap features for the selected place. OSM is community-maintained, so a missing feature can mean it has not been mapped; it does not establish that no water feature exists."),
-        p("Areas are calculated in a local UTM projection before map simplification. For locations outside standard UTM latitude bands, the app uses a global equal-area projection. Buffers and centroid distances use a local azimuthal-equidistant projection centered on the search area."),
+        p("Areas are calculated in a local UTM zone for the searched location, with polar equal-area projections for high-latitude searches. Buffers and centroid distances use a local azimuthal-equidistant projection centered on the search area."),
         p("Waterway lines are buffered by the selected distance so they can be displayed and compared as polygons. Their reported area is buffered corridor area, not actual water surface."),
         p("The combined area is a sum of mapped feature areas; overlapping features may be counted more than once. Nearest-feature distances use projected centroids and do not imply a connected water network."),
         p("OpenStreetMap data is available under the Open Database License. Attribution: © OpenStreetMap contributors."),
@@ -374,6 +480,7 @@ server <- function(input, output, session) {
 
   water_data <- reactiveVal(NULL)
   query_metadata <- reactiveVal(NULL)
+  query_report_html <- reactiveVal(NULL)
   filtered_data <- reactive({
     df <- water_data()
     req(df)
@@ -384,12 +491,29 @@ server <- function(input, output, session) {
 
   output$querySummary <- renderUI({
     meta <- query_metadata()
-    if (is.null(meta)) return(div(class = "query-summary", "Choose a place and load data to begin."))
+    if (is.null(meta)) return(div(class = "query-summary", "Search any city or region worldwide to begin."))
     div(class = "query-summary",
       strong(meta$location), " · ", meta$n_features, " returned features · Retrieved ", format(meta$retrieved_at, "%d %b %Y, %H:%M UTC", tz = "UTC"),
       " · ", if (meta$cache_hit) "served from the in-memory cache" else "fresh OSM query",
       " · ", meta$crs_label,
       if ("waterway" %in% meta$feature_types) paste0(" · Waterways buffered by ", meta$buffer_m, " m") else NULL
+    )
+  })
+
+  output$reportCard <- renderUI({
+    meta <- query_metadata()
+    report <- query_report_html()
+    if (is.null(meta) || is.null(report)) return(NULL)
+    div(class = "report-card",
+      div(class = "report-card-copy",
+        strong(if (meta$n_features > 0) "Your area report is ready" else "Your search report is ready"),
+        p(if (meta$n_features > 0) {
+          paste(meta$n_features, "mapped geometries summarized. The report includes the selected layers, retrieval time, area metrics, and largest returned features.")
+        } else {
+          "The report records the searched area, selected layers, retrieval time, and that no matching mapped water features were returned."
+        })
+      ),
+      downloadButton("downloadReport", "Download HTML report", class = "btn btn-primary")
     )
   })
 
@@ -477,7 +601,12 @@ server <- function(input, output, session) {
         all_features <- Filter(Negate(is.null), all_features)
         if (!length(all_features)) {
           water_data(NULL)
-          query_metadata(list(location = input$location, retrieved_at = Sys.time(), cache_hit = FALSE, crs_label = "No matching features", n_features = 0, feature_types = selected_types, buffer_m = input$waterway_buffer_m))
+        meta <- list(location = input$location, retrieved_at = Sys.time(), cache_hit = FALSE,
+          crs_label = paste0("area CRS EPSG:", metric_crs, "; local distance projection"),
+          n_features = 0, feature_types = selected_types, buffer_m = input$waterway_buffer_m,
+          bbox = as.numeric(bbox[c("x", "y"), c(1, 2)]))
+        query_metadata(meta)
+        query_report_html(build_query_report(NULL, meta))
           showNotification("No water features were returned. Try another place or feature type.", type = "warning")
           return()
         }
@@ -525,14 +654,17 @@ server <- function(input, output, session) {
         return()
       }
       water_data(combined)
-      query_metadata(list(
+      meta <- list(
         location = input$location,
         retrieved_at = if (cache_hit) cached$cached_at else Sys.time(),
         cache_hit = cache_hit,
         crs_label = paste0("area CRS EPSG:", metric_crs, "; local distance projection"),
         n_features = nrow(combined), feature_types = selected_types,
-        buffer_m = input$waterway_buffer_m
-      ))
+        buffer_m = input$waterway_buffer_m,
+        bbox = as.numeric(bbox[c("x", "y"), c(1, 2)])
+      )
+      query_metadata(meta)
+      query_report_html(build_query_report(combined, meta))
 
     }, error = function(e) {
       showNotification(paste("Could not load this search:", conditionMessage(e)), type = "danger", duration = 10)
@@ -543,7 +675,7 @@ server <- function(input, output, session) {
   output$map <- renderLeaflet({
     leaflet() |>
       addProviderTiles("CartoDB.DarkMatter") |>
-      setView(lng = 31.05, lat = -17.83, zoom = 11)
+      setView(lng = 0, lat = 15, zoom = 2)
   })
 
   observe({
@@ -789,6 +921,20 @@ server <- function(input, output, session) {
   }
 
   # ── Downloads ──────────────────────────────────────────────
+  output$downloadReport <- downloadHandler(
+    filename = function() {
+      meta <- query_metadata()
+      place <- if (is.null(meta)) "search" else meta$location
+      slug <- tolower(gsub("[^a-z0-9]+", "-", place))
+      paste0("osm-water-report-", gsub("(^-|-$)", "", slug), "-", format(Sys.Date(), "%Y%m%d"), ".html")
+    },
+    content = function(file) {
+      report <- query_report_html()
+      req(report)
+      writeLines(report, file, useBytes = TRUE)
+    }
+  )
+
   output$downloadMap <- downloadHandler(
     filename = function() paste0("water_map_", Sys.Date(), ".html"),
     content  = function(file) {

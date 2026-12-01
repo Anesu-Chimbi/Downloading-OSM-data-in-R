@@ -1,6 +1,6 @@
 # OSM Water Features Explorer
 
-> A toolkit for downloading, processing, and visualizing OpenStreetMap (OSM) hydrological data in R — featuring an interactive Shiny dashboard and spatial analysis pipeline.
+> A global, place-based explorer for understanding where community-mapped water features are found, how they are distributed, and what the map data can support. Built with R, Shiny, and OpenStreetMap.
 
 [![R](https://img.shields.io/badge/R-%3E%3D4.1-276DC3?logo=r)](https://www.r-project.org/)
 [![Self-hosted](https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker&logoColor=white)](compose.yaml)
@@ -15,6 +15,7 @@
 - **Analytics tab** — six interactive Plotly charts, including nearest-feature distance
 - **Spatial context** — centroid proximity plus feature-size and cumulative-area summaries
 - **Spatial exports** — GeoJSON and GeoPackage downloads alongside HTML map and CSV
+- **Automatic query reports** — a downloadable HTML summary after each place search, including layers, retrieval time, area metrics, largest features, and interpretation notes
 - **Location-aware area calculation** — chooses a local UTM zone for the searched area
 - **Leaflet upgrades** — fullscreen control, layer switcher, highlighted polygons on hover
 
@@ -24,12 +25,13 @@
 
 | Feature | Description |
 |---|---|
-| 🔍 **Any location** | Search for a city or region, including Harare, Nairobi, or Cape Town |
+| 🔍 **Global place search** | Search cities and smaller regions anywhere in the world, subject to public OSM service limits |
 | 💧 **Multi-type queries** | Natural water, waterways, reservoirs |
 | 📊 **Analytics dashboard** | Area and size distributions, cumulative area share, feature types, and nearest-feature distances |
 | 📋 **Data table** | Searchable, sortable DT table with Excel/CSV export |
 | 🗺 **Interactive map** | Leaflet with dark/satellite/street basemaps + fullscreen |
 | 📦 **Spatial exports** | Download CSV, GeoJSON, GeoPackage, or a standalone HTML map |
+| 📝 **Query report** | Automatically prepare a standalone HTML report for every completed search, including searches with no matching features |
 | 🎚 **Exploration filters** | Filter small features and set the display buffer used for waterways |
 | ⚡ **Query cache** | Reuse recent searches in the running app process |
 
@@ -58,6 +60,14 @@ docker compose --profile public up --build -d
 Caddy obtains and renews the HTTPS certificate for `APP_DOMAIN`. Do not expose port 3838 directly to the internet. Keep Proxmox and container administration on SSH or your private VPN; the Shiny app itself has no admin panel. If your ISP uses CGNAT or inbound ports are unavailable, use a public ingress tunnel that can serve the portfolio hostname, or keep the app private.
 
 The app queries public OpenStreetMap services and loads map tiles from its selected providers, so the homelab needs outbound internet access. Recent searches are cached in memory for up to 30 minutes; restarts clear the cache. New live queries have a 10-second cooldown, and search areas wider than two degrees are rejected to avoid broad Overpass requests. Public geocoding and Overpass services have usage limits, so keep this a low-traffic portfolio demo.
+
+## Purpose and query reports
+
+Use the explorer to make a bounded, reproducible inventory of water features mapped around a place. It summarizes the selected OSM layers, calculated geometry areas, approximate centroid proximity, and the largest returned features. It is a screening and exploration tool for spatial analysis, not a source of ground truth about water availability, quality, flow, or flood risk.
+
+The search is global: enter a city, district, or other compact place in any country. Results are queried from public OpenStreetMap services, so this is not an unrestricted whole-country or whole-continent downloader. Search extents wider than two degrees in either direction are declined to protect shared service capacity; split large geographies into smaller queries.
+
+After each completed search, the app prepares a standalone HTML report. It records the search place and bounds, retrieval time, selected layers, projection, whether the result came from the app cache, counts by layer, summary metrics, and up to ten of the largest returned geometries. An empty result still produces a report documenting the search and result. The report includes OSM attribution and interpretation limits. Use the CSV, GeoJSON, or GeoPackage exports when you need the complete returned dataset.
 
 ## Repository Structure
 
