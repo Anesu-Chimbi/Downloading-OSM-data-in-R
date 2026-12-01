@@ -1,6 +1,6 @@
 # OSM Water Features Explorer
 
-> A global, place-based explorer for understanding where community-mapped water features are found, how they are distributed, and what the map data can support. Built with R, Shiny, and OpenStreetMap.
+> A global, place-based explorer and research prototype for assessing when community-mapped waterways are fit for preliminary catchment analysis, where coverage gaps occur, and where mapped data should be verified. Built with R, Shiny, and OpenStreetMap.
 
 [![R](https://img.shields.io/badge/R-%3E%3D4.1-276DC3?logo=r)](https://www.r-project.org/)
 [![Self-hosted](https://img.shields.io/badge/deploy-Docker%20Compose-2496ED?logo=docker&logoColor=white)](compose.yaml)
@@ -63,7 +63,9 @@ The app queries public OpenStreetMap services and loads map tiles from its selec
 
 ## Purpose and query reports
 
-Use the explorer to make a bounded, reproducible inventory of water features mapped around a place. It summarizes the selected OSM layers, calculated geometry areas, approximate centroid proximity, and the largest returned features. It is a screening and exploration tool for spatial analysis, not a source of ground truth about water availability, quality, flow, or flood risk.
+The portfolio direction is a reproducible OSM hydrography fitness-for-use assessment. It asks when mapped rivers and surface-water features are dependable enough for preliminary catchment analysis, where gaps occur, and where a user should verify the map before relying on it. The dashboard currently provides exploratory summaries; completeness and positional-accuracy claims require an independent, compatible reference dataset and a documented matching protocol. See [the research design](docs/research-design.md) for the proposed MSc-level study question and validation plan.
+
+The current explorer summarizes selected OSM layers, calculated geometry areas, approximate centroid proximity, and the largest returned features. It does not establish ground truth about water availability, quality, flow, or flood risk.
 
 The search is global: enter a city, district, or other compact place in any country. Results are queried from public OpenStreetMap services, so this is not an unrestricted whole-country or whole-continent downloader. Search extents wider than two degrees in either direction are declined to protect shared service capacity; split large geographies into smaller queries.
 
