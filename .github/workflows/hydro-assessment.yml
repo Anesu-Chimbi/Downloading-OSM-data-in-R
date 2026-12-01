@@ -22,6 +22,11 @@ jobs:
         with:
           use-public-rspm: true
 
+      - name: Install system spatial libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libudunits2-dev libgdal-dev libgeos-dev libproj-dev
+
       - name: Install spatial dependencies
         run: Rscript -e 'install.packages(c("sf", "units", "htmltools"))'
 
