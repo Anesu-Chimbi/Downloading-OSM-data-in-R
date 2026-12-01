@@ -162,7 +162,12 @@ sampled_offsets <- function(source, target, interval_m, max_points = 50000L) {
     return(c(sample_count = 0, median_offset_m = NA_real_, p95_offset_m = NA_real_))
   }
   density <- min(1 / interval_m, max_points / source_length)
-  points <- suppressWarnings(sf::st_line_sample(source, density = density, type = "regular"))
+    source_lines <- suppressWarnings(sf::st_cast(source, "LINESTRING", warn = FALSE))
+  source_lines <- source_lines[!sf::st_is_empty(source_lines)]
+  if (!length(source_lines)) {
+    return(c(sample_count = 0, median_offset_m = NA_real_, p95_offset_m = NA_real_))
+  }
+  points <- suppressWarnings(sf::st_line_sample(source_lines, density = density, type = "regular"))
   points <- suppressWarnings(sf::st_cast(points, "POINT", warn = FALSE))
   points <- points[!sf::st_is_empty(points)]
   if (!length(points)) {
