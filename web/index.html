@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OSM Water Explorer · EndFrame Labs</title>
+  <meta name="description" content="Query, map and analyse OpenStreetMap water features for any location.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="logo" aria-hidden="true">💧</span>
+    <div>
+      <h1>OSM Water Explorer</h1>
+      <p class="sub">OpenStreetMap hydrology · EndFrame Labs</p>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <form id="query" novalidate>
+        <label class="section-label" for="location">Location</label>
+        <input id="location" name="location" type="text" value="Harare, Zimbabwe" maxlength="120" required autocomplete="off">
+
+        <fieldset>
+          <legend class="section-label">Feature types</legend>
+          <label class="check"><input type="checkbox" name="types" value="natural" checked> Natural water</label>
+          <label class="check"><input type="checkbox" name="types" value="waterway"> Waterways</label>
+          <label class="check"><input type="checkbox" name="types" value="reservoir" checked> Reservoirs</label>
+        </fieldset>
+
+        <label class="section-label" for="basemap">Basemap</label>
+        <select id="basemap">
+          <option value="dark">Dark</option>
+          <option value="satellite">Satellite</option>
+          <option value="street">Street</option>
+        </select>
+
+        <button type="submit" class="btn-primary" id="load">Load data</button>
+      </form>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <h2 class="section-label">Statistics</h2>
+      <div id="stats" class="stats"></div>
+
+      <h2 class="section-label">Export</h2>
+      <button type="button" class="dl-btn" id="dl-csv" disabled>Download CSV</button>
+      <button type="button" class="dl-btn" id="dl-geojson" disabled>Download GeoJSON</button>
+    </aside>
+
+    <main class="main">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-map" aria-controls="panel-map" aria-selected="true">Map</button>
+        <button role="tab" id="tab-analytics" aria-controls="panel-analytics" aria-selected="false" tabindex="-1">Analytics</button>
+        <button role="tab" id="tab-table" aria-controls="panel-table" aria-selected="false" tabindex="-1">Data table</button>
+      </div>
+
+      <section id="panel-map" role="tabpanel" aria-labelledby="tab-map">
+        <div id="map"></div>
+      </section>
+
+      <section id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" hidden>
+        <div class="grid">
+          <div class="card"><h3>Area distribution (log scale)</h3><div id="chart-hist" class="chart"></div></div>
+          <div class="card"><h3>Top 10 largest</h3><div id="chart-top" class="chart"></div></div>
+          <div class="card"><h3>Size classes</h3><div id="chart-size" class="chart"></div></div>
+          <div class="card"><h3>Cumulative area share</h3><div id="chart-lorenz" class="chart"></div></div>
+          <div class="card"><h3>Feature type mix</h3><div id="chart-type" class="chart"></div></div>
+        </div>
+      </section>
+
+      <section id="panel-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+        <div class="card">
+          <label class="section-label" for="filter">Search</label>
+          <input id="filter" type="search" placeholder="Filter by name, type or ID">
+          <div class="table-wrap">
+            <table id="table">
+              <thead><tr>
+                <th><button data-sort="name">Name</button></th>
+                <th><button data-sort="feature_type">Type</button></th>
+                <th><button data-sort="area_m2">Area</button></th>
+                <th><button data-sort="size_class">Size class</button></th>
+                <th><button data-sort="osm_id">OSM ID</button></th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly-basic.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
