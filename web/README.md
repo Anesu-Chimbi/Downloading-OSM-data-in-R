@@ -56,4 +56,4 @@ Either link a project card to the deployed URL, or embed it:
 <iframe src="https://<your-demo-host>/" title="OSM Water Explorer" style="width:100%;height:80vh;border:0" loading="lazy"></iframe>
 ```
 
-To match the site's look, edit the CSS variables at the top of `css/style.css`.
+The CSS variables at the top of `css/style.css` are copied from the site's `site.css`; update both together.

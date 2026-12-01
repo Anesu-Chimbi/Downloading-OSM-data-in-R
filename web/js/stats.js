@@ -1,9 +1,10 @@
 // Pure helpers, no DOM. Tested by stats.test.js.
 
 export const FEATURE_TYPES = {
-  natural: { label: "Natural Water", color: "#38bdf8" },
-  waterway: { label: "Waterway", color: "#818cf8" },
-  reservoir: { label: "Reservoir", color: "#22d3ee" },
+  // Colours live in css/style.css (--c1..--c3) so they follow the site theme.
+  natural: { label: "Natural Water", cssVar: "--c1" },
+  waterway: { label: "Waterway", cssVar: "--c2" },
+  reservoir: { label: "Reservoir", cssVar: "--c3" },
 };
 
 // Thresholds in m². 1 ha = 10 000 m². (app.R uses 1e3/1e4/1e5, which is off by 10x vs its labels.)

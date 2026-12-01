@@ -1,99 +1,136 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OSM Water Explorer · EndFrame Labs</title>
-  <meta name="description" content="Query, map and analyse OpenStreetMap water features for any location.">
+  <meta name="description" content="Map and measure the water features OpenStreetMap holds for any place.">
+  <meta name="theme-color" content="#141c25">
+  <script>
+    // Same theme key as endframelabs.co.zw (site.js), so the choice carries over when served on that origin.
+    try { const t = sessionStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <span class="logo" aria-hidden="true">💧</span>
-    <div>
-      <h1>OSM Water Explorer</h1>
-      <p class="sub">OpenStreetMap hydrology · EndFrame Labs</p>
-    </div>
-  </header>
-
-  <div class="layout">
-    <aside class="sidebar">
-      <form id="query" novalidate>
-        <label class="section-label" for="location">Location</label>
-        <input id="location" name="location" type="text" value="Harare, Zimbabwe" maxlength="120" required autocomplete="off">
-
-        <fieldset>
-          <legend class="section-label">Feature types</legend>
-          <label class="check"><input type="checkbox" name="types" value="natural" checked> Natural water</label>
-          <label class="check"><input type="checkbox" name="types" value="waterway"> Waterways</label>
-          <label class="check"><input type="checkbox" name="types" value="reservoir" checked> Reservoirs</label>
-        </fieldset>
-
-        <label class="section-label" for="basemap">Basemap</label>
-        <select id="basemap">
-          <option value="dark">Dark</option>
-          <option value="satellite">Satellite</option>
-          <option value="street">Street</option>
-        </select>
-
-        <button type="submit" class="btn-primary" id="load">Load data</button>
-      </form>
-
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-
-      <h2 class="section-label">Statistics</h2>
-      <div id="stats" class="stats"></div>
-
-      <h2 class="section-label">Export</h2>
-      <button type="button" class="dl-btn" id="dl-csv" disabled>Download CSV</button>
-      <button type="button" class="dl-btn" id="dl-geojson" disabled>Download GeoJSON</button>
-    </aside>
-
-    <main class="main">
-      <div class="tabs" role="tablist">
-        <button role="tab" id="tab-map" aria-controls="panel-map" aria-selected="true">Map</button>
-        <button role="tab" id="tab-analytics" aria-controls="panel-analytics" aria-selected="false" tabindex="-1">Analytics</button>
-        <button role="tab" id="tab-table" aria-controls="panel-table" aria-selected="false" tabindex="-1">Data table</button>
+  <nav class="nav">
+    <a href="https://endframelabs.co.zw/index.html" class="nav-logo">
+      <span class="lmark" aria-hidden="true">
+        <svg viewBox="0 0 15 15" fill="none">
+          <rect x="1" y="1" width="5.5" height="5.5" rx="1.2" fill="var(--a)" opacity=".9"/>
+          <rect x="8.5" y="1" width="5.5" height="5.5" rx="1.2" fill="var(--a)" opacity=".55"/>
+          <rect x="1" y="8.5" width="5.5" height="5.5" rx="1.2" fill="var(--a)" opacity=".55"/>
+          <rect x="8.5" y="8.5" width="5.5" height="5.5" rx="1.2" fill="var(--a)" opacity=".22"/>
+        </svg>
+      </span>
+      <span class="lbrand">EndFrame Labs</span>
+    </a>
+    <div class="nav-r">
+      <a href="https://endframelabs.co.zw/projects.html" class="nlink">← Projects</a>
+      <div class="tgl" role="group" aria-label="Theme">
+        <button type="button" class="tbtn" data-theme-btn="dark" aria-label="Dark theme" title="Dark theme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        <button type="button" class="tbtn" data-theme-btn="light" aria-label="Light theme" title="Light theme"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></button>
       </div>
+    </div>
+  </nav>
 
-      <section id="panel-map" role="tabpanel" aria-labelledby="tab-map">
-        <div id="map"></div>
-      </section>
+  <main>
+    <header class="p-hero">
+      <div class="sec-eye">Project · R + Leaflet</div>
+      <h1 class="p-title">OSM Water Explorer<br><span>lakes, rivers and dams, measured.</span></h1>
+      <p class="p-sub">Type a place and pull every water feature OpenStreetMap has for it. Areas are computed in UTM 36S. Export what you see as CSV or GeoJSON.</p>
+    </header>
 
-      <section id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" hidden>
-        <div class="grid">
-          <div class="card"><h3>Area distribution (log scale)</h3><div id="chart-hist" class="chart"></div></div>
-          <div class="card"><h3>Top 10 largest</h3><div id="chart-top" class="chart"></div></div>
-          <div class="card"><h3>Size classes</h3><div id="chart-size" class="chart"></div></div>
-          <div class="card"><h3>Cumulative area share</h3><div id="chart-lorenz" class="chart"></div></div>
-          <div class="card"><h3>Feature type mix</h3><div id="chart-type" class="chart"></div></div>
+    <div class="app">
+      <aside class="panel">
+        <form id="query" novalidate>
+          <label class="lbl" for="location">Location</label>
+          <input id="location" name="location" type="text" value="Harare, Zimbabwe" maxlength="120" required autocomplete="off">
+
+          <fieldset>
+            <legend class="lbl">Feature types</legend>
+            <label class="check"><input type="checkbox" name="types" value="natural" checked><span class="swatch" style="--c:var(--c1)"></span>Natural water</label>
+            <label class="check"><input type="checkbox" name="types" value="waterway"><span class="swatch" style="--c:var(--c2)"></span>Waterways</label>
+            <label class="check"><input type="checkbox" name="types" value="reservoir" checked><span class="swatch" style="--c:var(--c3)"></span>Reservoirs</label>
+          </fieldset>
+
+          <label class="lbl" for="basemap">Basemap</label>
+          <select id="basemap">
+            <option value="theme">Map</option>
+            <option value="satellite">Satellite</option>
+            <option value="street">OpenStreetMap</option>
+          </select>
+
+          <button type="submit" class="btn btn-p" id="load">Load data</button>
+        </form>
+
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+
+        <h2 class="lbl">Summary</h2>
+        <dl id="stats" class="stats"></dl>
+
+        <h2 class="lbl">Export</h2>
+        <div class="exports">
+          <button type="button" class="btn btn-s" id="dl-csv" disabled>CSV</button>
+          <button type="button" class="btn btn-s" id="dl-geojson" disabled>GeoJSON</button>
         </div>
-      </section>
+      </aside>
 
-      <section id="panel-table" role="tabpanel" aria-labelledby="tab-table" hidden>
-        <div class="card">
-          <label class="section-label" for="filter">Search</label>
-          <input id="filter" type="search" placeholder="Filter by name, type or ID">
-          <div class="table-wrap">
-            <table id="table">
-              <thead><tr>
-                <th><button data-sort="name">Name</button></th>
-                <th><button data-sort="feature_type">Type</button></th>
-                <th><button data-sort="area_m2">Area</button></th>
-                <th><button data-sort="size_class">Size class</button></th>
-                <th><button data-sort="osm_id">OSM ID</button></th>
-              </tr></thead>
-              <tbody></tbody>
-            </table>
+      <section class="work">
+        <div class="tabs" role="tablist" aria-label="Views">
+          <button role="tab" class="nlink" id="tab-map" aria-controls="panel-map" aria-selected="true">Map</button>
+          <button role="tab" class="nlink" id="tab-analytics" aria-controls="panel-analytics" aria-selected="false" tabindex="-1">Analytics</button>
+          <button role="tab" class="nlink" id="tab-table" aria-controls="panel-table" aria-selected="false" tabindex="-1">Table</button>
+        </div>
+
+        <div id="panel-map" role="tabpanel" aria-labelledby="tab-map">
+          <div id="map"></div>
+        </div>
+
+        <div id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" hidden>
+          <div class="grid">
+            <figure class="card"><figcaption>Area distribution <small>log scale</small></figcaption><div id="chart-hist" class="chart"></div></figure>
+            <figure class="card"><figcaption>Ten largest</figcaption><div id="chart-top" class="chart"></div></figure>
+            <figure class="card"><figcaption>Size classes</figcaption><div id="chart-size" class="chart"></div></figure>
+            <figure class="card"><figcaption>Cumulative area share</figcaption><div id="chart-lorenz" class="chart"></div></figure>
+            <figure class="card"><figcaption>Feature types</figcaption><div id="chart-type" class="chart"></div></figure>
+          </div>
+        </div>
+
+        <div id="panel-table" role="tabpanel" aria-labelledby="tab-table" hidden>
+          <div class="card">
+            <label class="lbl" for="filter">Search</label>
+            <input id="filter" type="search" placeholder="Name, type or OSM ID">
+            <div class="table-wrap">
+              <table id="table">
+                <thead><tr>
+                  <th><button data-sort="name">Name</button></th>
+                  <th><button data-sort="feature_type">Type</button></th>
+                  <th class="num"><button data-sort="area_m2">Area</button></th>
+                  <th><button data-sort="size_class">Size class</button></th>
+                  <th><button data-sort="osm_id">OSM ID</button></th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
-    </main>
-  </div>
+    </div>
+  </main>
+
+  <footer class="home-foot">
+    <span>© 2026 EndFrame Labs · Harare, Zimbabwe</span>
+    <nav class="ft-links" aria-label="Footer">
+      <a href="https://endframelabs.co.zw/projects.html">Projects</a>
+      <a href="https://github.com/Anesu-Chimbi/Downloading-OSM-data-in-R" target="_blank" rel="noopener">Source on GitHub</a>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Data © OpenStreetMap</a>
+    </nav>
+  </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.35.2/plotly-basic.min.js"></script>
