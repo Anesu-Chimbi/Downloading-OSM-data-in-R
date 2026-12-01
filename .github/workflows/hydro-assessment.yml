@@ -1,0 +1,29 @@
+name: Hydrography assessment smoke check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-check:
+    name: Run synthetic spatial comparison
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install spatial dependencies
+        run: Rscript -e 'install.packages(c("sf", "units", "htmltools"), repos = "https://cloud.r-project.org")'
+
+      - name: Run end-to-end smoke check
+        run: Rscript --vanilla tests/smoke_assess_hydrography.R
