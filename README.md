@@ -67,6 +67,37 @@ The portfolio direction is a reproducible OSM hydrography fitness-for-use assess
 
 The current explorer summarizes selected OSM layers, calculated geometry areas, approximate centroid proximity, and the largest returned features. It does not establish ground truth about water availability, quality, flow, or flood risk.
 
+### Independent hydrography assessment
+
+The repository also includes a first offline research workflow component at [`scripts/assess_hydrography.R`](scripts/assess_hydrography.R). It compares OSM waterways with an independent line reference inside a user-defined polygon AOI. It creates a tolerance-sensitivity table for length-based precision, recall, and F1; descriptive sampled nearest-line proximity summaries in both directions; a standalone HTML report; a provenance manifest; and GeoPackages containing matched and unmatched lines. The proximity summaries include unmatched parts and are not matched-only positional-accuracy estimates.
+
+Prepare three spatial inputs: an OSM waterway line extract, a dated and documented reference hydrography line layer, and a polygon AOI. Reprojecting is handled by the script, but every input must have a valid declared CRS. Use a compact AOI suitable for the local azimuthal-equidistant analysis projection. Harmonize waterway classes before comparison and record the filter used. The OSM snapshot date, OSM filter, reference label, and reference date are required metadata; reference scale or resolution should also be supplied.
+
+Install the command-line dependencies and run the analysis:
+
+```r
+install.packages(c("sf", "units", "htmltools"))
+```
+
+```sh
+Rscript --vanilla scripts/assess_hydrography.R \
+  --osm data/osm_waterways.gpkg --osm-layer waterways \
+  --reference data/reference_hydrography.gpkg --reference-layer hydrography \
+  --aoi data/catchment.geojson \
+  --output results/catchment-001 \
+  --tolerances-m 25,50,100 \
+  --osm-snapshot 2026-12-01 \
+  --osm-filter 'waterway=river,stream' \
+  --reference-label 'Documented regional hydrography' \
+  --reference-date 2025-06-30 \
+  --reference-scale '1:25,000' \
+  --sample-interval-m 100
+```
+
+The output directory must be new or empty. The run manifest records input hashes, layer names, AOI bounds, software versions, spatial-library versions, and analysis settings. Keep the source data and its license/attribution details with the research archive; an MD5 hash identifies a file but does not establish its authority or quality.
+
+Length precision, recall, and F1 here are geometric overlap measures under a stated buffer tolerance. They are not measures of hydrological correctness. Scores depend on reference completeness, scale, date, class harmonization, and generalization. The two-way sampled offsets summarize overall proximity between mapped lines; they do not measure flow, network connectivity, or matched-only positional accuracy. This is a reproducible baseline, not the complete MSc analysis: the proposed work still requires a reference-data audit, multiple selected catchments, stratified and spatially aware analysis, uncertainty treatment, and a separate protocol for polygon features. Do not treat HydroRIVERS omissions below its documented network-selection thresholds as evidence that a local stream is absent, and do not use satellite water-occurrence rasters as a like-for-like line reference. The proposed multi-region study design and reference-data caveats are in [`docs/research-design.md`](docs/research-design.md).
+
 The search is global: enter a city, district, or other compact place in any country. Results are queried from public OpenStreetMap services, so this is not an unrestricted whole-country or whole-continent downloader. Search extents wider than two degrees in either direction are declined to protect shared service capacity; split large geographies into smaller queries.
 
 After each completed search, the app prepares a standalone HTML report. It records the search place and bounds, retrieval time, selected layers, projection, whether the result came from the app cache, counts by layer, summary metrics, and up to ten of the largest returned geometries. An empty result still produces a report documenting the search and result. The report includes OSM attribution and interpretation limits. Use the CSV, GeoJSON, or GeoPackage exports when you need the complete returned dataset.
